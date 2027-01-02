@@ -13,6 +13,8 @@ type SessionContextValue = {
   readonly reason: SignedOutReason;
   readonly access: AccessState;
   readonly gate: Gate;
+  /** The signed-in student's ID: what device storage is kept under. */
+  readonly userId: string | null;
   /** The signed-in student's email, once known (for the verification screen). */
   readonly email: string | null;
   readonly signIn: (email: string, password: string) => Promise<void>;
@@ -81,13 +83,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       reason: snapshot.reason,
       access,
       gate: gateFor(snapshot.status, access),
+      userId: snapshot.userId,
       email,
       signIn: (e, p) => manager.signIn(e, p),
       signUp: (e, p) => manager.signUp(e, p),
       signOut: () => manager.signOut(),
       retry,
     }),
-    [snapshot.status, snapshot.reason, access, email, manager, retry],
+    [snapshot.status, snapshot.userId, snapshot.reason, access, email, manager, retry],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

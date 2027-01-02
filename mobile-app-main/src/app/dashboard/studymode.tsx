@@ -8,6 +8,7 @@ import DashboardBottomNav from '@/components/DashboardBottomNav';
 import { useAcademicProfile } from '@/features/academic/ProfileProvider';
 import { useThemedStyles } from '@/hooks/useThemedStyles';
 import { useTheme } from '@/context/ThemeContext';
+import { useSession } from '@/auth/SessionProvider';
 import { loadStudyShelf, openStudyNote, saveStudyShelf, storePickedNote, type StudyShelf, type ShelfNote } from '@/services/studyShelf';
 
 const BLUE = '#2563EB';
@@ -22,6 +23,7 @@ const modes = [
 ];
 
 export default function StudyModesScreen() {
+  const owner = useSession().userId ?? '';
   const ui = useThemedStyles(styles);
   const { mode } = useTheme();
   const dark = mode === 'dark';
@@ -44,12 +46,12 @@ export default function StudyModesScreen() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    loadStudyShelf().then(value => { if (active) { setShelf(value); setShelfError(''); } }).catch(() => { if (active) setShelfError('Your saved shelf could not be loaded.'); }).finally(() => { if (active) setShelfLoading(false); });
+    loadStudyShelf(owner).then(value => { if (active) { setShelf(value); setShelfError(''); } }).catch(() => { if (active) setShelfError('Your saved shelf could not be loaded.'); }).finally(() => { if (active) setShelfLoading(false); });
     return () => { active = false; };
-  }, []));
+  }, [owner]));
 
   const persist = async (next: StudyShelf) => {
-    await saveStudyShelf(next);
+    await saveStudyShelf(owner, next);
     setShelf(next);
   };
 
@@ -73,7 +75,7 @@ export default function StudyModesScreen() {
       const result = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'text/plain', 'image/*'], copyToCacheDirectory: true });
       if (result.canceled || !result.assets?.[0]) return;
       setBusy(true);
-      const note = await storePickedNote(result.assets[0], courseId);
+      const note = await storePickedNote(owner, result.assets[0], courseId);
       await persist({ ...shelf, notes: [...shelf.notes, note] });
       setAddOpen(false);
     } catch (error) { setShelfError(error instanceof Error ? error.message : 'Could not add this note. Try again.'); }

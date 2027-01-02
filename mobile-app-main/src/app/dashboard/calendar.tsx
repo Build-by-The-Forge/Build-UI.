@@ -5,6 +5,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '@/context/ThemeContext';
 import { useThemedStyles } from '@/hooks/useThemedStyles';
 import ScheduleCalendar from '@/components/calendar/ScheduleCalendar';
+import { useSession } from '@/auth/SessionProvider';
 import { addDays, EVENT_TYPES, loadPlannerEvents, localDateKey, plannerEventSchema, savePlannerEvents, sortPlannerEvents, type PlannerEvent } from '@/services/studentCalendar';
 
 const BLUE = '#2563EB';
@@ -14,6 +15,7 @@ type Draft = Omit<PlannerEvent, 'id'> & { id?: string };
 const blankDraft = (): Draft => ({ title: '', type: 'study', date: localDateKey(), allDay: false, startTime: '09:00', endTime: '10:00', courseCode: '', location: '', notes: '' });
 
 export default function StudentCalendarScreen() {
+  const owner = useSession().userId ?? '';
   const router = useRouter();
   const ui = useThemedStyles(styles);
   const { mode } = useTheme();
@@ -31,9 +33,9 @@ export default function StudentCalendarScreen() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    loadPlannerEvents().then(value => { if (active) { setEvents(value); setError(''); } }).catch(() => { if (active) setError('Your calendar could not be loaded.'); }).finally(() => { if (active) setLoading(false); });
+    loadPlannerEvents(owner).then(value => { if (active) { setEvents(value); setError(''); } }).catch(() => { if (active) setError('Your calendar could not be loaded.'); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []));
+  }, [owner]));
 
   const openNew = () => { setFormError(''); setDraft(blankDraft()); };
   const openExisting = (id: string) => { const event = events.find(item => item.id === id); if (event) { setFormError(''); setDraft({ ...event }); } };
@@ -46,7 +48,7 @@ export default function StudentCalendarScreen() {
     setSaving(true); setFormError('');
     try {
       const next = draft.id ? events.map(item => item.id === draft.id ? result.data : item) : [...events, result.data];
-      await savePlannerEvents(next);
+      await savePlannerEvents(owner, next);
       setEvents(next); setDraft(null); setError('');
     } catch { setFormError('Could not save this event. Try again.'); }
     finally { setSaving(false); }
@@ -55,7 +57,7 @@ export default function StudentCalendarScreen() {
   const remove = async () => {
     if (!draft?.id) return;
     setSaving(true); setFormError('');
-    try { const next = events.filter(item => item.id !== draft.id); await savePlannerEvents(next); setEvents(next); setDraft(null); }
+    try { const next = events.filter(item => item.id !== draft.id); await savePlannerEvents(owner, next); setEvents(next); setDraft(null); }
     catch { setFormError('Could not remove this event. Try again.'); }
     finally { setSaving(false); }
   };

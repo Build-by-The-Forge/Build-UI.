@@ -9,12 +9,14 @@ import { useAcademicProfile } from '@/features/academic/ProfileProvider';
 import { useLoad } from '@/features/academic/useLoad';
 import { useTheme } from '@/context/ThemeContext';
 import { useThemedStyles } from '@/hooks/useThemedStyles';
+import { useSession } from '@/auth/SessionProvider';
 import { loadStudyShelf, saveStudyShelf, type StudyShelf } from '@/services/studyShelf';
 
 const BLUE = '#2563EB';
 type Filter = 'level' | 'all';
 
 export default function ManageCoursesScreen() {
+  const owner = useSession().userId ?? '';
   const router = useRouter();
   const ui = useThemedStyles(styles);
   const { mode } = useTheme();
@@ -39,8 +41,8 @@ export default function ManageCoursesScreen() {
   const changed = selected.length !== savedIds.length || selected.some(id => !savedIds.includes(id)) || removedCustom.length > 0;
 
   useEffect(() => {
-    loadStudyShelf().then(setShelf).catch(() => setError('Your saved courses could not be loaded.')).finally(() => setLoading(false));
-  }, []);
+    loadStudyShelf(owner).then(setShelf).catch(() => setError('Your saved courses could not be loaded.')).finally(() => setLoading(false));
+  }, [owner]);
 
   const goBack = () => router.canGoBack() ? router.back() : router.replace('/dashboard/studymode');
   const toggle = (id: string) => setSelected(current => {
@@ -55,7 +57,7 @@ export default function ManageCoursesScreen() {
     setSaving(true); setError('');
     try {
       if (removedCustom.length) {
-        await saveStudyShelf({
+        await saveStudyShelf(owner, {
           courses: customCourses,
           notes: shelf.notes.map(note => removedCustom.includes(note.courseId || '') ? { ...note, courseId: null } : note),
         });

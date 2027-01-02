@@ -6,6 +6,7 @@ import DashboardBottomNav from '@/components/DashboardBottomNav';
 import { useAcademicProfile } from '@/features/academic/ProfileProvider';
 import { useThemedStyles } from '@/hooks/useThemedStyles';
 import { useTheme } from '@/context/ThemeContext';
+import { useSession } from '@/auth/SessionProvider';
 import { loadPlannerEvents, localDateKey, sortPlannerEvents, type PlannerEvent } from '@/services/studentCalendar';
 
 const BLUE = '#2563EB';
@@ -16,6 +17,7 @@ const tools = [
 ];
 
 export default function HomeScreen() {
+  const owner = useSession().userId ?? '';
   const ui = useThemedStyles(styles);
   const { mode } = useTheme();
   const dark = mode === 'dark';
@@ -34,9 +36,9 @@ export default function HomeScreen() {
   const nextEvents = sortPlannerEvents(calendarEvents.filter(event => event.date >= localDateKey())).slice(0, 3);
   useFocusEffect(useCallback(() => {
     let active = true;
-    loadPlannerEvents().then(value => { if (active) { setCalendarEvents(value); setCalendarError(false); } }).catch(() => { if (active) setCalendarError(true); }).finally(() => { if (active) setCalendarLoading(false); });
+    loadPlannerEvents(owner).then(value => { if (active) { setCalendarEvents(value); setCalendarError(false); } }).catch(() => { if (active) setCalendarError(true); }).finally(() => { if (active) setCalendarLoading(false); });
     return () => { active = false; };
-  }, []));
+  }, [owner]));
 
   const start = () => {
     if (!hasProfile) router.push('/(onboarding)/step-one');
