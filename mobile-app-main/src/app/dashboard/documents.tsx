@@ -8,7 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { errorFromTransport } from '@/api/errors';
 import type { StudentDocument } from '@/api/types';
 import { documentsApi } from '@/features/documents';
-import { ACCEPTED_TYPES, MAX_UPLOAD_BYTES, type PickedFile } from '@/features/documents/api';
+import { ACCEPTED_TYPES, MAX_UPLOAD_BYTES, withExtension, type PickedFile } from '@/features/documents/api';
 import { LightPage, Steps } from '@/features/documents/LightPage';
 import { stageOf, uploadProblem } from '@/features/documents/status';
 import { useDocuments } from '@/features/documents/useDocuments';
@@ -94,7 +94,7 @@ export default function DocumentsScreen() {
         setUpload({ phase: 'failed', message: 'That file is too large. The limit is 25 MB.', retry: false });
         return;
       }
-      job.current = { file: { uri: asset.uri, name: asset.name }, key: randomUUID() };
+      job.current = { file: { uri: asset.uri, name: withExtension(asset.name, asset.mimeType) }, key: randomUUID() };
       await send();
     } catch {
       setUpload({ phase: 'failed', message: "That file couldn't be opened. Choose it again.", retry: false });

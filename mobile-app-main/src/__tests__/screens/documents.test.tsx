@@ -55,6 +55,14 @@ it('uploads the chosen file and shows it being checked', async () => {
   expect(mockApi.upload).toHaveBeenCalledWith({ uri: 'file:///c/Week 1.pdf', name: 'Week 1.pdf' }, expect.objectContaining({ key: 'key-1' }));
 });
 
+it("adds the extension Android left off, so a valid file isn't refused", async () => {
+  mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///c/1000', name: 'Handout', mimeType: 'application/pdf', size: 1000 }] });
+  mockApi.upload.mockResolvedValue(doc('queued'));
+  render(<DocumentsScreen />);
+  await chooseAFile();
+  await waitFor(() => expect(mockApi.upload.mock.calls[0][0].name).toBe('Handout.pdf'));
+});
+
 it('retries a dropped upload with the same key', async () => {
   mockApi.upload.mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'offline', null, null)).mockResolvedValue(doc('queued'));
   render(<DocumentsScreen />);

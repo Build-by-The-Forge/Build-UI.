@@ -32,6 +32,19 @@ export type DocumentsApi = {
   readonly upload: (file: PickedFile, options: UploadOptions) => Promise<StudentDocument>;
 };
 
+const EXTENSIONS: Record<string, readonly string[]> = {
+  'application/pdf': ['.pdf'],
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+};
+
+/** Android can name a file without its extension; the backend refuses a name that disagrees with the content. */
+export function withExtension(name: string, mimeType: string | undefined): string {
+  const extensions = EXTENSIONS[mimeType ?? ''];
+  if (!extensions || extensions.some((e) => name.toLowerCase().endsWith(e))) return name;
+  return name + extensions[0];
+}
+
 /** The contract allows 255 characters; the extension is kept when a name is cut. */
 export function displayName(name: string): string {
   const chars = Array.from(name);
