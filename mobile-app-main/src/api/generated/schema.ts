@@ -1,6 +1,6 @@
 // Generated from contracts/mobile/openapi.yaml by scripts/api-codegen.mjs. Do not edit.
-// Contract: build-backend contracts/mobile/openapi.yaml at e9067edf9d01e68fa81f3929b5a8ee019c5d0fcf
-// Contract sha256: 8d15f0e31f329dc6b0902dbafb8ddefffa0557ad6e07eb5b3b1c2371ce736a83
+// Contract: build-backend contracts/mobile/openapi.yaml at 2aaa1c7ed923356d28a3c2049e14f2d385e86723
+// Contract sha256: 59ab7621666114caf249fd7bd77f542f4c5579e9c819e7a5125ff4f868469be8
 /* eslint-disable */
 export type paths = {
     readonly "/identity/users": {
@@ -433,8 +433,8 @@ export type paths = {
         readonly get: operations["listMyDocuments"];
         readonly put?: never;
         /**
-         * Upload a private document and queue it for ingestion
-         * @description The raw document is the request body. The document is private to this student. A success means the document and its queued ingestion job are committed together, so a successful upload can't be left permanently unqueued. A failure before that commit leaves no document, and any stored bytes are removed later. Type, size and SHA-256 come from the bytes; the Content-Type header decides nothing. The same key and bytes return the original document with 200. Nothing in any response shows whether another student holds the same file.
+         * Upload a private document
+         * @description The raw document is the request body. The document is private to this student. A success means the document and its pending security scan are committed together, so a successful upload can't be left unscanned. Once the scan accepts it, its ingestion job is queued. A failure before that commit leaves no document, and any stored bytes are removed later. Type, size and SHA-256 come from the bytes; the Content-Type header decides nothing. The same key and bytes return the original document with 200. Nothing in any response shows whether another student holds the same file.
          */
         readonly post: operations["uploadMyDocument"];
         readonly delete?: never;
@@ -846,6 +846,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/ai/tutor/turn": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask the tutor one question
+         * @description The question is answered on its own: nothing of it is stored by the server, no earlier question is sent to the AI service, and there is no conversation to return to. Answers come only from this student's personal knowledge and institutional knowledge they're eligible for, and only from documents whose latest ingestion is ready. Every citation was checked by the backend: it names a document the AI service reported using, the answer shows it as [number], and its source and title are the backend's own records. If any citation fails the check, the whole answer is replaced by the fixed not-covered reply (grounded false, no citations).
+         */
+        readonly post: operations["tutorTurn"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/ai/conversations": {
         readonly parameters: {
             readonly query?: never;
@@ -949,7 +969,7 @@ export type components = {
             readonly details: null | components["schemas"]["ValidationDetails"] | components["schemas"]["DuplicateDetails"];
         };
         /** @enum {string} */
-        readonly ErrorCode: "TENANT_REQUIRED" | "TOKEN_INVALID" | "EMPTY_UPLOAD" | "AUTH_INVALID_CREDENTIALS" | "AUTH_TOKEN_INVALID" | "AUTH_REFRESH_INVALID" | "ACCOUNT_NOT_ACTIVE" | "EMAIL_VERIFICATION_REQUIRED" | "TENANT_ACCESS_DENIED" | "PERMISSION_DENIED" | "BAD_REQUEST" | "CURRENT_PASSWORD_INCORRECT" | "RESOURCE_NOT_FOUND" | "METHOD_NOT_ALLOWED" | "CONFLICT" | "UPLOAD_READ_TIMEOUT" | "IDEMPOTENCY_KEY_REUSED" | "DUPLICATE_CONTENT" | "INGESTION_NOT_RETRYABLE" | "ATTEMPT_ALREADY_SUBMITTED" | "ATTEMPT_EXPIRED" | "ATTEMPT_NOT_SUBMITTED" | "ATTEMPT_LIMIT_REACHED" | "RESULT_NOT_RELEASED" | "UPLOAD_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RANGE_NOT_SATISFIABLE" | "DOCUMENT_NOT_AVAILABLE" | "DOCUMENT_NOT_READY" | "SHELF_PUBLICATION_OFF" | "VALIDATION_FAILED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "AI_UPSTREAM_ERROR" | "AI_UNAVAILABLE" | "ANSWER_WITHHELD" | "TURN_IN_PROGRESS" | "OBJECT_STORAGE_UNAVAILABLE" | "SERVICE_UNAVAILABLE";
+        readonly ErrorCode: "TENANT_REQUIRED" | "TOKEN_INVALID" | "EMPTY_UPLOAD" | "AUTH_INVALID_CREDENTIALS" | "AUTH_TOKEN_INVALID" | "AUTH_REFRESH_INVALID" | "ACCOUNT_NOT_ACTIVE" | "EMAIL_VERIFICATION_REQUIRED" | "TENANT_ACCESS_DENIED" | "PERMISSION_DENIED" | "BAD_REQUEST" | "CURRENT_PASSWORD_INCORRECT" | "RESOURCE_NOT_FOUND" | "METHOD_NOT_ALLOWED" | "CONFLICT" | "UPLOAD_READ_TIMEOUT" | "IDEMPOTENCY_KEY_REUSED" | "DUPLICATE_CONTENT" | "INGESTION_NOT_RETRYABLE" | "ATTEMPT_ALREADY_SUBMITTED" | "ATTEMPT_EXPIRED" | "ATTEMPT_NOT_SUBMITTED" | "ATTEMPT_LIMIT_REACHED" | "RESULT_NOT_RELEASED" | "UPLOAD_TOO_LARGE" | "QUOTA_EXCEEDED" | "UNSUPPORTED_MEDIA_TYPE" | "RANGE_NOT_SATISFIABLE" | "DOCUMENT_NOT_AVAILABLE" | "DOCUMENT_NOT_READY" | "SHELF_PUBLICATION_OFF" | "VALIDATION_FAILED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "AI_UPSTREAM_ERROR" | "AI_UNAVAILABLE" | "ANSWER_WITHHELD" | "TURN_IN_PROGRESS" | "OBJECT_STORAGE_UNAVAILABLE" | "SERVICE_UNAVAILABLE";
         readonly ValidationDetails: {
             readonly fields: readonly {
                 readonly field: string;
@@ -1363,6 +1383,16 @@ export type components = {
             readonly citations: readonly components["schemas"]["Citation"][];
             /** Format: date-time */
             readonly created_at: string;
+        };
+        readonly TutorTurnRequest: {
+            readonly message: string;
+        };
+        readonly TutorAnswer: {
+            /** @description Carries a [number] marker for each citation and nothing else of them. */
+            readonly answer: string;
+            /** @description False means the fixed "not covered" reply, with no citations. */
+            readonly grounded: boolean;
+            readonly citations: readonly components["schemas"]["Citation"][];
         };
         readonly ChatAnswer: {
             readonly answer: string;
@@ -2322,14 +2352,14 @@ export interface operations {
     };
     readonly uploadMyDocument: {
         readonly parameters: {
-            readonly query?: {
+            readonly query: {
                 /** @description Display name only, percent-encoded */
-                readonly file_name?: string;
+                readonly file_name: string;
             };
             readonly header: {
                 /** @description The selected tenant. Context, not proof; membership is checked on every request. */
                 readonly "X-Tenant-Slug": components["parameters"]["TenantSlug"];
-                readonly "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                readonly "Idempotency-Key": string;
             };
             readonly path?: never;
             readonly cookie?: never;
@@ -2390,7 +2420,15 @@ export interface operations {
                 };
             };
             readonly 422: components["responses"]["ValidationFailed"];
-            readonly 429: components["responses"]["RateLimited"];
+            /** @description RATE_LIMITED, with Retry-After, or QUOTA_EXCEEDED when this student has reached their own daily upload or storage allowance */
+            readonly 429: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             readonly 500: components["responses"]["InternalError"];
             readonly 503: components["responses"]["Unavailable"];
         };
@@ -3139,6 +3177,60 @@ export interface operations {
             };
             readonly 429: components["responses"]["RateLimited"];
             readonly 500: components["responses"]["InternalError"];
+        };
+    };
+    readonly tutorTurn: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The selected tenant. Context, not proof; membership is checked on every request. */
+                readonly "X-Tenant-Slug": components["parameters"]["TenantSlug"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["TutorTurnRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The answer */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        readonly data?: components["schemas"]["TutorAnswer"];
+                    };
+                };
+            };
+            readonly 400: components["responses"]["TenantRequired"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["ValidationFailed"];
+            readonly 429: components["responses"]["RateLimited"];
+            readonly 500: components["responses"]["InternalError"];
+            /** @description AI_UPSTREAM_ERROR */
+            readonly 502: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description AI_UNAVAILABLE, or ANSWER_WITHHELD: a document the answer used stopped being readable by this student while it was generated, so the whole answer is withheld, cited or not. Retryable: a retry retrieves afresh and leaves that document out */
+            readonly 503: {
+                headers: {
+                    readonly "Retry-After"?: number;
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     readonly listConversations: {
