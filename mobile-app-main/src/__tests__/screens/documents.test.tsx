@@ -7,6 +7,9 @@ import DocumentsScreen from '@/app/dashboard/documents';
 const mockApi = { list: jest.fn(), upload: jest.fn() };
 const mockPick = jest.fn();
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('@/features/documents', () => ({ documentsApi: () => mockApi }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: (...a: unknown[]) => mockPick(...a) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'key-1' }));
