@@ -76,6 +76,7 @@ function AttemptRunner({ initial }: { initial: Loaded }) {
       const saved = await Promise.all([...pending.current]);
       // One didn't arrive: say so while there's still time to choose it again.
       if (saved.includes(false) && secondsRemaining(attempt.expires_at, serverNow()) > 0) {
+        submittedOnce.current = false; // the deadline still has to send it
         stay();
         return;
       }
