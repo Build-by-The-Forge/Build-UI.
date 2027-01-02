@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
 
+import { ownedKey } from './ownedKey';
+
 const KEY = 'build.student-calendar.v1';
 export const EVENT_TYPES = ['class', 'study', 'assignment', 'exam'] as const;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,12 +43,12 @@ export function sortPlannerEvents(events: PlannerEvent[]): PlannerEvent[] {
   return [...events].sort((a, b) => a.date.localeCompare(b.date) || (a.allDay ? '' : a.startTime).localeCompare(b.allDay ? '' : b.startTime));
 }
 
-export async function loadPlannerEvents(): Promise<PlannerEvent[]> {
-  const saved = await AsyncStorage.getItem(KEY);
+export async function loadPlannerEvents(owner: string): Promise<PlannerEvent[]> {
+  const saved = await AsyncStorage.getItem(ownedKey(KEY, owner));
   if (!saved) return [];
   return z.array(plannerEventSchema).parse(JSON.parse(saved));
 }
 
-export async function savePlannerEvents(events: PlannerEvent[]): Promise<void> {
-  await AsyncStorage.setItem(KEY, JSON.stringify(z.array(plannerEventSchema).parse(events)));
+export async function savePlannerEvents(owner: string, events: PlannerEvent[]): Promise<void> {
+  await AsyncStorage.setItem(ownedKey(KEY, owner), JSON.stringify(z.array(plannerEventSchema).parse(events)));
 }

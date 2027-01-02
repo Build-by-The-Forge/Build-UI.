@@ -5,9 +5,10 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { z } from 'zod';
 import DashboardBottomNav from '@/components/DashboardBottomNav';
-import { useOnboarding } from '@/context/Onboardingcontext';
+import { useAcademicProfile } from '@/features/academic/ProfileProvider';
 import { useThemedStyles } from '@/hooks/useThemedStyles';
 import { useTheme } from '@/context/ThemeContext';
+import { useSession } from '@/auth/SessionProvider';
 import { loadStudyShelf, openStudyNote, saveStudyShelf, storePickedNote, type StudyShelf, type ShelfNote } from '@/services/studyShelf';
 
 const BLUE = '#2563EB';
@@ -22,14 +23,15 @@ const modes = [
 ];
 
 export default function StudyModesScreen() {
+  const owner = useSession().userId ?? '';
   const ui = useThemedStyles(styles);
   const { mode } = useTheme();
   const dark = mode === 'dark';
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { data, getAvailableCourses } = useOnboarding();
+  const { profile } = useAcademicProfile();
   const wide = width >= 760;
-  const selectedCourses = getAvailableCourses().filter(course => data.courses.includes(course.id));
+  const selectedCourses = (profile?.courses ?? []).map(course => ({ id: course.id, code: course.code, name: course.title }));
   const manageCourses = () => router.push('/dashboard/courses');
   const aiReady = !!process.env.EXPO_PUBLIC_BUILD_AI_API_URL;
   const [shelf, setShelf] = useState<StudyShelf>({ courses: [], notes: [] });
@@ -44,12 +46,12 @@ export default function StudyModesScreen() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    loadStudyShelf().then(value => { if (active) { setShelf(value); setShelfError(''); } }).catch(() => { if (active) setShelfError('Your saved shelf could not be loaded.'); }).finally(() => { if (active) setShelfLoading(false); });
+    loadStudyShelf(owner).then(value => { if (active) { setShelf(value); setShelfError(''); } }).catch(() => { if (active) setShelfError('Your saved shelf could not be loaded.'); }).finally(() => { if (active) setShelfLoading(false); });
     return () => { active = false; };
-  }, []));
+  }, [owner]));
 
   const persist = async (next: StudyShelf) => {
-    await saveStudyShelf(next);
+    await saveStudyShelf(owner, next);
     setShelf(next);
   };
 
@@ -73,7 +75,7 @@ export default function StudyModesScreen() {
       const result = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'text/plain', 'image/*'], copyToCacheDirectory: true });
       if (result.canceled || !result.assets?.[0]) return;
       setBusy(true);
-      const note = await storePickedNote(result.assets[0], courseId);
+      const note = await storePickedNote(owner, result.assets[0], courseId);
       await persist({ ...shelf, notes: [...shelf.notes, note] });
       setAddOpen(false);
     } catch (error) { setShelfError(error instanceof Error ? error.message : 'Could not add this note. Try again.'); }
@@ -92,7 +94,7 @@ export default function StudyModesScreen() {
     {shelfLoading ? <ActivityIndicator color={BLUE} style={{ marginVertical: 25 }} /> : allCourses.length ? <>
       <View style={ui.courseFeature}>
         <View style={ui.courseCover}><Ionicons name="book-outline" size={25} color="#FFFFFF" /><Text style={ui.coverCode}>{allCourses[0].code}</Text></View>
-        <View style={ui.courseCopy}><Text style={ui.courseLabel}>ON YOUR SHELF</Text><Text style={ui.courseName}>{allCourses[0].name}</Text><Text style={ui.courseMeta}>{shelf.courses.some(course => course.id === allCourses[0].id) ? 'Added by you' : data.department?.name || 'Selected course'}</Text></View>
+        <View style={ui.courseCopy}><Text style={ui.courseLabel}>ON YOUR SHELF</Text><Text style={ui.courseName}>{allCourses[0].name}</Text><Text style={ui.courseMeta}>{shelf.courses.some(course => course.id === allCourses[0].id) ? 'Added by you' : profile?.department?.name || 'Selected course'}</Text></View>
       </View>
       {allCourses.slice(1).map(course => <View key={course.id} style={ui.shelfRow}><View style={ui.courseMini}><Text style={ui.courseMiniText}>{course.code}</Text></View><Text style={ui.shelfRowName} numberOfLines={2}>{course.name}</Text><TouchableOpacity onPress={() => pickNote(course.id)} accessibilityRole="button" accessibilityLabel={`Attach notes to ${course.code}`} style={ui.attachButton}><Ionicons name="attach-outline" size={19} color={dark ? '#8AB8FF' : BLUE} /></TouchableOpacity></View>)}
       <TouchableOpacity onPress={() => pickNote(allCourses[0].id)} style={ui.attachFirst} accessibilityRole="button"><Ionicons name="attach-outline" size={16} color={dark ? '#8AB8FF' : BLUE} /><Text style={ui.attachText}>Attach notes to {allCourses[0].code}</Text></TouchableOpacity>

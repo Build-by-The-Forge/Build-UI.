@@ -658,20 +658,25 @@ paths:
     post:
       tags: [content]
       operationId: uploadMyDocument
-      summary: Upload a private document and queue it for ingestion
+      summary: Upload a private document
       description: >
         The raw document is the request body. The document is private to this student.
-        A success means the document and its queued ingestion job are committed together,
-        so a successful upload can't be left permanently unqueued. A failure before that
-        commit leaves no document, and any stored bytes are removed later. Type, size and
-        SHA-256 come from the bytes; the Content-Type header decides nothing. The same
-        key and bytes return the original document with 200. Nothing in any response
-        shows whether another student holds the same file.
+        A success means the document and its pending security scan are committed together,
+        so a successful upload can't be left unscanned. Once the scan accepts it, its
+        ingestion job is queued. A failure before that commit leaves no document, and any
+        stored bytes are removed later. Type, size and SHA-256 come from the bytes; the
+        Content-Type header decides nothing. The same key and bytes return the original
+        document with 200. Nothing in any response shows whether another student holds
+        the same file.
       parameters:
         - $ref: '#/components/parameters/TenantSlug'
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' }
         - name: file_name
           in: query
+          required: true
           description: Display name only, percent-encoded
           schema: { type: string, maxLength: 255 }
       requestBody:
@@ -712,7 +717,13 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
-        '429': { $ref: '#/components/responses/RateLimited' }
+        '429':
+          description: >
+            RATE_LIMITED, with Retry-After, or QUOTA_EXCEEDED when this student has reached
+            their own daily upload or storage allowance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
@@ -1351,6 +1362,58 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /ai/tutor/turn:
+    post:
+      tags: [ai]
+      operationId: tutorTurn
+      summary: Ask the tutor one question
+      description: >
+        The question is answered on its own: nothing of it is stored by the server, no earlier
+        question is sent to the AI service, and there is no conversation to return to. Answers come
+        only from this student's personal knowledge and institutional knowledge they're eligible for,
+        and only from documents whose latest ingestion is ready. Every citation was checked by the
+        backend: it names a document the AI service reported using, the answer shows it as [number],
+        and its source and title are the backend's own records. If any citation fails the check, the
+        whole answer is replaced by the fixed not-covered reply (grounded false, no citations).
+      parameters:
+        - $ref: '#/components/parameters/TenantSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TutorTurnRequest' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/TutorAnswer' }
+        '400': { $ref: '#/components/responses/TenantRequired' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '502':
+          description: AI_UPSTREAM_ERROR
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '503':
+          description: >
+            AI_UNAVAILABLE, or ANSWER_WITHHELD: a document the answer used stopped being readable
+            by this student while it was generated, so the whole answer is withheld, cited or not.
+            Retryable: a retry retrieves afresh and leaves that document out
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
   /ai/conversations:
     get:
       tags: [ai]
@@ -1796,6 +1859,7 @@ components:
         - ATTEMPT_LIMIT_REACHED
         - RESULT_NOT_RELEASED
         - UPLOAD_TOO_LARGE
+        - QUOTA_EXCEEDED
         - UNSUPPORTED_MEDIA_TYPE
         - RANGE_NOT_SATISFIABLE
         - DOCUMENT_NOT_AVAILABLE
@@ -2409,6 +2473,25 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Citation' }
         created_at: { type: string, format: date-time }
+    TutorTurnRequest:
+      type: object
+      required: [message]
+      additionalProperties: false
+      properties:
+        message: { type: string, minLength: 1, maxLength: 4000 }
+    TutorAnswer:
+      type: object
+      required: [answer, grounded, citations]
+      properties:
+        answer:
+          type: string
+          description: Carries a [number] marker for each citation and nothing else of them.
+        grounded:
+          type: boolean
+          description: False means the fixed "not covered" reply, with no citations.
+        citations:
+          type: array
+          items: { $ref: '#/components/schemas/Citation' }
     ChatAnswer:
       type: object
       required: [answer, grounded, citations, conversation_id, request_id]

@@ -5,6 +5,8 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { z } from 'zod';
 
+import { ownedKey } from './ownedKey';
+
 const KEY = 'build.study-shelf.v1';
 const DB = 'build-study-notes';
 const STORE = 'files';
@@ -16,14 +18,14 @@ export type ShelfCourse = z.infer<typeof courseSchema>;
 export type ShelfNote = z.infer<typeof noteSchema>;
 export type StudyShelf = { courses: ShelfCourse[]; notes: ShelfNote[] };
 
-export async function loadStudyShelf(): Promise<StudyShelf> {
-  const value = await AsyncStorage.getItem(KEY);
+export async function loadStudyShelf(owner: string): Promise<StudyShelf> {
+  const value = await AsyncStorage.getItem(ownedKey(KEY, owner));
   if (!value) return { courses: [], notes: [] };
   return shelfSchema.parse(JSON.parse(value));
 }
 
-export async function saveStudyShelf(shelf: StudyShelf): Promise<void> {
-  await AsyncStorage.setItem(KEY, JSON.stringify(shelfSchema.parse(shelf)));
+export async function saveStudyShelf(owner: string, shelf: StudyShelf): Promise<void> {
+  await AsyncStorage.setItem(ownedKey(KEY, owner), JSON.stringify(shelfSchema.parse(shelf)));
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -59,7 +61,8 @@ async function getWebFile(id: string): Promise<Blob | undefined> {
   } finally { db.close(); }
 }
 
-export async function storePickedNote(asset: DocumentPickerAsset, courseId: string | null): Promise<ShelfNote> {
+export async function storePickedNote(owner: string, asset: DocumentPickerAsset, courseId: string | null): Promise<ShelfNote> {
+  ownedKey(KEY, owner); // refuses before anything is written
   if (asset.size && asset.size > 25 * 1024 * 1024) throw new Error('Choose a file smaller than 25 MB.');
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   let uri = asset.uri;
@@ -68,7 +71,7 @@ export async function storePickedNote(asset: DocumentPickerAsset, courseId: stri
     await putWebFile(id, asset.file);
     uri = `indexeddb:${id}`;
   } else {
-    const folder = new Directory(Paths.document, 'study-notes');
+    const folder = new Directory(Paths.document, 'study-notes', owner);
     await folder.create({ idempotent: true, intermediates: true });
     const extension = asset.name.match(/\.[a-z0-9]+$/i)?.[0] || '';
     const destination = new File(folder, `${id}${extension}`);

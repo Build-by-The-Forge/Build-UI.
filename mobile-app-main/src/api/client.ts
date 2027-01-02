@@ -2,6 +2,7 @@ import createClient, { type Client, type Middleware } from 'openapi-fetch';
 
 import { ApiError, errorFromResponse, errorFromTransport } from './errors';
 import type { paths } from './generated/schema';
+import { noteServerDate } from './serverClock';
 import type { Page, Pagination } from './types';
 
 export type ApiClient = Client<paths>;
@@ -30,6 +31,13 @@ const requestIdMiddleware: Middleware = {
       request.headers.set('X-Request-ID', newRequestId());
     }
     return request;
+  },
+};
+
+const serverClockMiddleware: Middleware = {
+  onResponse({ response }) {
+    noteServerDate(response.headers.get('Date'));
+    return undefined;
   },
 };
 
@@ -80,6 +88,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     fetch: withTimeout(options.fetch ?? ((...args) => globalThis.fetch(...args)), options.timeoutMs),
   });
   client.use(requestIdMiddleware);
+  client.use(serverClockMiddleware);
   for (const middleware of options.middleware ?? []) client.use(middleware);
   return client;
 }
