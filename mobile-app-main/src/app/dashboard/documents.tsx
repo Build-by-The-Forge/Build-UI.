@@ -50,12 +50,25 @@ export default function DocumentsScreen() {
   const job = useRef<{ file: PickedFile; key: string } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const picking = useRef(false);
+  const later = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abort.current?.abort();
+      clearTimeout(later.current);
+    },
+    [],
+  );
 
   const add = () => {
-    setUpload(IDLE);
+    if (upload.phase !== 'sending') setUpload(IDLE);
     setOpen(true);
+  };
+
+  // A reply can be lost after the file was stored, so look again on the way out.
+  const close = () => {
+    setOpen(false);
+    reload();
   };
 
   const send = async () => {
@@ -80,6 +93,8 @@ export default function DocumentsScreen() {
     } catch (e) {
       if (controller.signal.aborted) return;
       setUpload({ phase: 'failed', ...uploadProblem(errorFromTransport(e, null)) });
+      setOpen(true); // it may have been closed while waiting for the reply
+      reload();
     }
   };
 
@@ -106,12 +121,15 @@ export default function DocumentsScreen() {
   const cancel = () => {
     abort.current?.abort();
     setUpload(IDLE);
-    setOpen(false);
-    reload(); // it may have arrived just before the cancel
+    close();
+    // The server may still be saving what it had already received.
+    later.current = setTimeout(reload, 5_000);
   };
 
   const addButton = <GlassButton label="Add a document" icon="add" onPress={add} />;
   const percent = upload.phase === 'sending' ? Math.round(upload.fraction * 100) : 0;
+  // Once every byte has left the phone, cancelling can no longer stop it being saved.
+  const sent = upload.phase === 'sending' && upload.fraction >= 1;
 
   return (
     <GlassScreen
@@ -152,10 +170,12 @@ export default function DocumentsScreen() {
       <GlassModal
         visible={open}
         title="Add a document"
-        dismissible={upload.phase !== 'sending'}
-        onClose={() => setOpen(false)}
+        dismissible={upload.phase !== 'sending' || sent}
+        onClose={close}
         actions={
-          upload.phase === 'sending' ? (
+          sent ? (
+            <GlassButton label="Close" variant="ghost" onPress={close} />
+          ) : upload.phase === 'sending' ? (
             <GlassButton label="Cancel upload" variant="ghost" onPress={cancel} />
           ) : upload.phase === 'failed' && upload.retry ? (
             <>
@@ -165,13 +185,13 @@ export default function DocumentsScreen() {
           ) : (
             <>
               <GlassButton label="Choose a file" icon="document-attach-outline" onPress={() => void choose()} />
-              <GlassButton label="Not now" variant="ghost" onPress={() => setOpen(false)} />
+              <GlassButton label="Not now" variant="ghost" onPress={close} />
             </>
           )
         }
       >
         {upload.phase === 'sending' ? (
-          <Progress name={upload.name} percent={percent} />
+          <Progress name={upload.name} percent={percent} sent={sent} />
         ) : upload.phase === 'failed' ? (
           <GlassNotice tone="danger" title="That didn't upload" message={upload.message} />
         ) : (
@@ -184,7 +204,7 @@ export default function DocumentsScreen() {
   );
 }
 
-function Progress({ name, percent }: { name: string; percent: number }) {
+function Progress({ name, percent, sent }: { name: string; percent: number; sent: boolean }) {
   const { colors } = useGlassTheme();
   return (
     <View style={styles.progress}>
@@ -201,7 +221,7 @@ function Progress({ name, percent }: { name: string; percent: number }) {
         <View style={[styles.bar, { width: `${percent}%`, backgroundColor: colors.accent.gradient[0] }]} />
       </View>
       <AppText variant="caption" tone="secondary">
-        {percent}% uploaded
+        {sent ? 'Sent. Waiting for BUILD to confirm.' : `${percent}% uploaded`}
       </AppText>
     </View>
   );

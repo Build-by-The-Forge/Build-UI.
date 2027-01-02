@@ -81,6 +81,45 @@ it("says so when the file is already there, and doesn't offer a retry", async ()
   expect(screen.queryByText('Try again')).toBeNull();
 });
 
+it('looks again after a lost reply, in case the file was stored', async () => {
+  mockApi.upload.mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline', null, null));
+  mockApi.list.mockResolvedValueOnce([]).mockResolvedValue([doc('queued')]);
+  render(<DocumentsScreen />);
+  await chooseAFile();
+  expect(await screen.findByText('Waiting to be read')).toBeTruthy();
+});
+
+it('can be cancelled while sending, and looks again afterwards', async () => {
+  jest.useFakeTimers();
+  mockApi.upload.mockImplementation(() => new Promise(() => {}));
+  render(<DocumentsScreen />);
+  await act(async () => {});
+  fireEvent.press(screen.getAllByText('Add a document')[0]);
+  await act(async () => {
+    fireEvent.press(screen.getByText('Choose a file'));
+  });
+  await act(async () => {
+    fireEvent.press(screen.getByText('Cancel upload'));
+  });
+  expect(mockApi.upload.mock.calls[0][1].signal.aborted).toBe(true);
+  const looked = mockApi.list.mock.calls.length;
+  await act(async () => {
+    jest.advanceTimersByTime(5000);
+  });
+  expect(mockApi.list.mock.calls.length).toBeGreaterThan(looked);
+});
+
+it('offers no cancel once the whole file has been sent', async () => {
+  mockApi.upload.mockImplementation((_file, options) => {
+    options.onProgress(1);
+    return new Promise(() => {});
+  });
+  render(<DocumentsScreen />);
+  await chooseAFile();
+  expect(await screen.findByText('Sent. Waiting for BUILD to confirm.')).toBeTruthy();
+  expect(screen.queryByText('Cancel upload')).toBeNull();
+});
+
 it('keeps asking until the document is ready', async () => {
   jest.useFakeTimers();
   mockApi.list.mockResolvedValueOnce([doc('processing')]).mockResolvedValue([doc('ready')]);
