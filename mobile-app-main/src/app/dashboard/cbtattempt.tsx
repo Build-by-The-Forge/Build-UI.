@@ -44,8 +44,13 @@ function AttemptRunner({ initial }: { initial: Loaded }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  // The newest choice per question, so a slow reply to an earlier tap can't undo a later one.
+  // The newest choice per question, and the one the server is known to hold.
   const latest = useRef<Record<string, number>>({ ...initial.saved });
+  const confirmed = useRef<Record<string, number>>({ ...initial.saved });
+  // Saves for one question run one after another, so the server ends on the last tap.
+  const queue = useRef<Record<string, Promise<boolean>>>({});
+  const pending = useRef(new Set<Promise<boolean>>());
+  const sending = useRef(false);
   const submittedOnce = useRef(false);
 
   const secondsLeft = secondsRemaining(attempt.expires_at, now);
@@ -57,10 +62,23 @@ function AttemptRunner({ initial }: { initial: Loaded }) {
   );
 
   const submit = useCallback(async () => {
-    if (submitting) return;
+    if (sending.current) return;
+    sending.current = true;
     setSubmitting(true);
     setNotice(null);
+    const stay = () => {
+      sending.current = false;
+      setSubmitting(false);
+      setConfirming(false);
+    };
     try {
+      // Answers still on their way go first, or they wouldn't be marked.
+      const saved = await Promise.all([...pending.current]);
+      // One didn't arrive: say so while there's still time to choose it again.
+      if (saved.includes(false) && secondsRemaining(attempt.expires_at, serverNow()) > 0) {
+        stay();
+        return;
+      }
       await cbtApi().submit(attempt.id); // safe to repeat: it never grades twice
       goToResult();
     } catch (e) {
@@ -69,13 +87,12 @@ function AttemptRunner({ initial }: { initial: Loaded }) {
         return;
       }
       setNotice(e instanceof ApiError ? describeCbtError(e.code, e.message) : 'Could not submit. Check your connection and try again.');
-      setSubmitting(false);
-      setConfirming(false);
       // Before the deadline the student can try again themselves. At the
       // deadline the footer offers a retry, so a dead connection can't make
       // this loop.
+      stay();
     }
-  }, [attempt.id, goToResult, submitting]);
+  }, [attempt.id, attempt.expires_at, goToResult]);
 
   useEffect(() => {
     if (attempt.status === 'submitted') {
@@ -94,34 +111,57 @@ function AttemptRunner({ initial }: { initial: Loaded }) {
     }
   }, [attempt.status, secondsLeft, submit]);
 
-  const choose = async (questionId: string, position: number) => {
-    if (closed || submitting) return;
-    const before = latest.current[questionId];
-    latest.current[questionId] = position;
-    setAnswers((a) => ({ ...a, [questionId]: position }));
-    setNotice(null);
+  const show = (questionId: string, position: number | undefined) => {
+    if (position === undefined) delete latest.current[questionId];
+    else latest.current[questionId] = position;
+    setAnswers((a) => {
+      const next = { ...a };
+      if (position === undefined) delete next[questionId];
+      else next[questionId] = position;
+      return next;
+    });
+  };
+
+  /** False when the student's current choice didn't reach the server. */
+  const save = async (questionId: string, position: number): Promise<boolean> => {
+    if (latest.current[questionId] !== position) return true; // a newer tap replaces it
     try {
       await cbtApi().saveAnswer(attempt.id, questionId, position);
+      confirmed.current[questionId] = position;
+      return true;
     } catch (e) {
-      if (latest.current[questionId] !== position) return; // a newer tap owns the answer now
-      if (before === undefined) delete latest.current[questionId];
-      else latest.current[questionId] = before;
-      setAnswers((a) => {
-        const next = { ...a };
-        if (before === undefined) delete next[questionId];
-        else next[questionId] = before;
-        return next;
-      });
       if (e instanceof ApiError && e.code === 'ATTEMPT_ALREADY_SUBMITTED') {
         goToResult();
-        return;
+        return true;
       }
       if (e instanceof ApiError && e.code === 'ATTEMPT_EXPIRED') {
         void submit(); // the deadline passed: send what is saved so it gets marked
-        return;
+        return true;
       }
+      // Only the reply may have been lost, so ask what the server holds.
+      const held = await cbtApi()
+        .answers(attempt.id)
+        .then(
+          (r) => r.answers.find((a) => a.assessment_question_id === questionId)?.selected_option_index,
+          () => confirmed.current[questionId],
+        );
+      if (held === undefined) delete confirmed.current[questionId];
+      else confirmed.current[questionId] = held;
+      if (latest.current[questionId] !== position || held === position) return true;
+      show(questionId, held);
       setNotice('That answer was not saved. Check your connection and choose it again.');
+      return false;
     }
+  };
+
+  const choose = (questionId: string, position: number) => {
+    if (closed || sending.current) return;
+    show(questionId, position);
+    setNotice(null);
+    const run = (queue.current[questionId] ?? Promise.resolve(true)).then(() => save(questionId, position));
+    queue.current[questionId] = run;
+    pending.current.add(run);
+    void run.finally(() => pending.current.delete(run));
   };
 
   if (questions.length === 0) {

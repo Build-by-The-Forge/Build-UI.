@@ -1,4 +1,4 @@
-import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ApiError } from '@/api/errors';
 import { noteServerDate, resetServerClock } from '@/api/serverClock';
@@ -56,6 +56,44 @@ beforeEach(() => {
 });
 
 describe('attempt screen', () => {
+  it('waits for an answer still being saved before submitting', async () => {
+    let release: () => void = () => {};
+    mockApi.saveAnswer.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve({}))));
+    render(<CbtAttemptScreen />);
+    fireEvent.press(await screen.findByText('Four'));
+    await waitFor(() => expect(mockApi.saveAnswer).toHaveBeenCalled());
+    fireEvent.press(screen.getByText('Submit'));
+    fireEvent.press(screen.getAllByText('Submit')[1]);
+    expect(mockApi.submit).not.toHaveBeenCalled();
+    await act(async () => release());
+    await waitFor(() => expect(mockApi.submit).toHaveBeenCalledWith('a1'));
+  });
+
+  it('keeps an answer the server stored although the reply was lost', async () => {
+    mockApi.saveAnswer.mockRejectedValue(new ApiError('TIMEOUT', 'slow', null, null));
+    mockApi.answers
+      .mockResolvedValueOnce({ attempt_id: 'a1', answers: [] })
+      .mockResolvedValue({ attempt_id: 'a1', answers: [{ assessment_question_id: 'q1', selected_option_index: 1 }] });
+    render(<CbtAttemptScreen />);
+    fireEvent.press(await screen.findByText('Four'));
+    await waitFor(() => expect(mockApi.answers).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/was not saved/)).toBeNull();
+    expect(screen.getByLabelText('Question 1, answered')).toBeTruthy();
+  });
+
+  it('goes back to the last saved answer, not to an earlier unsaved tap', async () => {
+    mockApi.saveAnswer.mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline', null, null));
+    mockApi.answers
+      .mockResolvedValueOnce({ attempt_id: 'a1', answers: [{ assessment_question_id: 'q1', selected_option_index: 0 }] })
+      .mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline', null, null));
+    render(<CbtAttemptScreen />);
+    fireEvent.press(await screen.findByText('Four'));
+    fireEvent.press(screen.getByText('Three'));
+    fireEvent.press(screen.getByText('Four'));
+    expect(await screen.findByText(/was not saved/)).toBeTruthy();
+    expect(within(screen.getByRole('radio', { selected: true })).getByText('Three')).toBeTruthy();
+  });
+
   it('counts down by the server clock, so a fast phone does not submit early', async () => {
     const serverTime = Date.now() - 3600_000; // the phone is an hour ahead
     noteServerDate(new Date(serverTime).toUTCString());
