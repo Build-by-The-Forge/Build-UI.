@@ -21,6 +21,7 @@ export type AttemptAnswer = Schemas['AttemptAnswer'];
 export type AttemptAnswers = Schemas['AttemptAnswers'];
 export type AttemptResult = Schemas['AttemptResult'];
 export type QuestionResult = Schemas['QuestionResult'];
+export type StudentDocument = Schemas['Document'];
 
 export type Pagination = { readonly total: number; readonly limit: number; readonly offset: number };
 export type Page<T> = { readonly items: readonly T[]; readonly pagination: Pagination };

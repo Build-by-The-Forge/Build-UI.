@@ -10,7 +10,7 @@ function withAlpha(hex: string, alpha: number): string {
 
 /**
  * The calm page backdrop that gives glass something to show: a three-stop
- * gradient and three soft colour fields, drawn with native gradients (no
+ * gradient lit from one corner, drawn with native gradients (no
  * images, nothing to download). Static: it never animates.
  * The contrast tests assume exactly these colours at these strengths.
  */
@@ -19,10 +19,11 @@ export function AmbientBackground() {
   const bg = colors.background;
   const [g0, g1, g2] = bg.gradient;
   const [f0, f1, f2] = bg.fields.map((f) => withAlpha(f, bg.fieldOpacity));
+  // One source of light, top right (blue and violet together), and a faint echo low on the left.
   const image = [
-    `radial-gradient(circle at 12% 8%, ${f0} 0%, transparent 45%)`,
-    `radial-gradient(circle at 92% 30%, ${f1} 0%, transparent 40%)`,
-    `radial-gradient(circle at 30% 85%, ${f2} 0%, transparent 45%)`,
+    `radial-gradient(circle at 90% 4%, ${f1} 0%, transparent 40%)`,
+    `radial-gradient(circle at 72% 12%, ${f0} 0%, transparent 48%)`,
+    `radial-gradient(circle at 4% 94%, ${f2} 0%, transparent 32%)`,
     `linear-gradient(170deg, ${g0} 0%, ${g1} 55%, ${g2} 100%)`,
   ].join(', ');
   return (

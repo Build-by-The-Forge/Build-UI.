@@ -11,12 +11,15 @@ interface DashboardBottomNavProps {
   activeTab?: DashboardTab;
   onFabPress?: () => void;
   showTooltips?: boolean;
+  /** Set inside a GlassScreen footer, which already pins it to the bottom. */
+  inline?: boolean;
 }
 
 export default function DashboardBottomNav({
   activeTab,
   onFabPress,
   showTooltips = true,
+  inline = false,
 }: DashboardBottomNavProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -155,7 +158,7 @@ export default function DashboardBottomNav({
   ];
 
   return (
-    <View style={[styles.container, { bottom: width >= 760 ? 16 : 0 }]} pointerEvents="box-none">
+    <View style={inline ? undefined : [styles.container, { bottom: width >= 760 ? 16 : 0 }]} pointerEvents="box-none">
       <FloatingDock items={dockItems} showTooltips={showTooltips} />
     </View>
   );
