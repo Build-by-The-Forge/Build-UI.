@@ -16,6 +16,7 @@ import { SessionProvider, useSession } from '@/auth/SessionProvider';
 import { OnboardingProvider } from '@/context/Onboardingcontext';
 import { ProfileProvider } from '@/features/academic/ProfileProvider';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { AppGlassProvider } from '@/theme/glass/AppGlassProvider';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -82,13 +83,15 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
-      <SessionProvider>
-        <ProfileProvider>
-          <OnboardingProvider>
-            <Routes />
-          </OnboardingProvider>
-        </ProfileProvider>
-      </SessionProvider>
+      <AppGlassProvider>
+        <SessionProvider>
+          <ProfileProvider>
+            <OnboardingProvider>
+              <Routes />
+            </OnboardingProvider>
+          </ProfileProvider>
+        </SessionProvider>
+      </AppGlassProvider>
     </ThemeProvider>
   );
 }
