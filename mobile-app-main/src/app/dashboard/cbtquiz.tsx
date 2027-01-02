@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import { ApiError } from '@/api/errors';
 import type { Assessment, Attempt } from '@/api/types';
@@ -29,6 +29,13 @@ async function loadRows(): Promise<readonly Row[]> {
 export default function CbtListScreen() {
   const router = useRouter();
   const rows = useLoad('cbt-list', loadRows);
+  // Coming back from an attempt: its count and state have moved on.
+  const seen = useRef(false);
+  const { reload } = rows;
+  useFocusEffect(useCallback(() => {
+    if (seen.current) reload();
+    seen.current = true;
+  }, [reload]));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
