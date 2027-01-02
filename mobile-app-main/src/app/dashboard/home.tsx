@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/auth/SessionProvider';
 import DashboardBottomNav from '@/components/DashboardBottomNav';
@@ -9,7 +10,7 @@ import { useAcademicProfile } from '@/features/academic/ProfileProvider';
 import { loadPlannerEvents, localDateKey, sortPlannerEvents, type PlannerEvent } from '@/services/studentCalendar';
 import { useGlassTheme } from '@/theme/glass/GlassThemeProvider';
 import { radius, space, TOUCH_TARGET } from '@/theme/glass/tokens';
-import { AppText, GlassButton, GlassCard, GlassIconButton, GlassScreen, GlassScroll, Rise } from '@/ui/glass';
+import { AppText, GlassButton, GlassCard, GlassIconButton, GlassScreen, GlassScroll, GlassSurface, Rise } from '@/ui/glass';
 import { SkeletonRows } from '@/ui/states';
 
 const tools = [
@@ -21,6 +22,7 @@ const tools = [
 export default function HomeScreen() {
   const owner = useSession().userId ?? '';
   const { colors, scheme } = useGlassTheme();
+  const safe = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAcademicProfile();
   const selectedCourses = (profile?.courses ?? []).map(course => ({ id: course.id, code: course.code, name: course.title }));
@@ -51,7 +53,11 @@ export default function HomeScreen() {
     : 'Your place to learn at FUTA';
 
   return (
-    <GlassScreen footer={<DashboardBottomNav activeTab="home" inline />}>
+    <GlassScreen
+      // Glass under the status bar, so scrolled cards don't run into the clock.
+      header={<GlassSurface kind="chrome" blur radius={0} elevation="none" style={{ height: safe.top }} />}
+      footer={<DashboardBottomNav activeTab="home" inline />}
+    >
       <GlassScroll>
         <Rise>
           <View style={styles.header}>
