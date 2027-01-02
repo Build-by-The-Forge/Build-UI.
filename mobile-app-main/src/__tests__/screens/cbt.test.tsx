@@ -1,6 +1,7 @@
 import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '@/api/errors';
+import { noteServerDate, resetServerClock } from '@/api/serverClock';
 import CbtAttemptScreen from '@/app/dashboard/cbtattempt';
 import CbtResultScreen from '@/app/dashboard/cbtresult';
 
@@ -46,6 +47,7 @@ const questions = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetServerClock();
   mockApi.attempt.mockResolvedValue(attempt());
   mockApi.questions.mockResolvedValue(questions);
   mockApi.answers.mockResolvedValue({ attempt_id: 'a1', answers: [] });
@@ -54,6 +56,16 @@ beforeEach(() => {
 });
 
 describe('attempt screen', () => {
+  it('counts down by the server clock, so a fast phone does not submit early', async () => {
+    const serverTime = Date.now() - 3600_000; // the phone is an hour ahead
+    noteServerDate(new Date(serverTime).toUTCString());
+    mockApi.attempt.mockResolvedValue(attempt({ expires_at: new Date(serverTime + 30 * 60_000).toISOString() }));
+    render(<CbtAttemptScreen />);
+    expect(await screen.findByText('What is 2 + 2?')).toBeTruthy();
+    expect(screen.queryByText(/Time is up/)).toBeNull();
+    expect(mockApi.submit).not.toHaveBeenCalled();
+  });
+
   it('shows the server questions and saves a chosen answer', async () => {
     render(<CbtAttemptScreen />);
     expect(await screen.findByText('What is 2 + 2?')).toBeTruthy();

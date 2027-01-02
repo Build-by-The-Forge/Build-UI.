@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Tex
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { ApiError } from '@/api/errors';
+import { serverNow } from '@/api/serverClock';
 import type { Attempt, AttemptQuestions } from '@/api/types';
 import { LoadBoundary } from '@/components/onboarding/LoadBoundary';
 import { useLoad } from '@/features/academic/useLoad';
@@ -39,7 +40,7 @@ function AttemptRunner({ initial }: { initial: Loaded }) {
   const questions = [...initial.questions.questions].sort((a, b) => a.sequence - b.sequence);
   const [answers, setAnswers] = useState<Record<string, number>>(initial.saved);
   const [index, setIndex] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -81,7 +82,7 @@ function AttemptRunner({ initial }: { initial: Loaded }) {
       goToResult();
       return;
     }
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(timer);
   }, [attempt.status, goToResult]);
 
