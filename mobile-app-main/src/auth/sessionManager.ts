@@ -143,13 +143,18 @@ export class SessionManager {
   /** Signs out on this device, then asks the backend to revoke the session. */
   async signOut(): Promise<void> {
     const access = this.access;
-    const usable = access && access.expiresAt - this.now() > 0 ? access.token : null;
+    const stored = this.stored;
+    let token = access && access.expiresAt - this.now() > 0 ? access.token : null;
     await this.endLocalSession(null);
-    if (!usable) return; // an expired token can't revoke; the session lapses on its own
     try {
-      await call(
-        this.raw.POST('/identity/logout', { headers: { Authorization: `Bearer ${usable}` } }),
-      );
+      if (!token) {
+        if (!stored) return;
+        // An expired access token can't revoke, so get one first. If this refresh
+        // token was already used, the backend revokes the session for that.
+        const session = await call(this.raw.POST('/identity/refresh', { body: { refresh_token: stored.refreshToken } }));
+        token = session.access_token;
+      }
+      await call(this.raw.POST('/identity/logout', { headers: { Authorization: `Bearer ${token}` } }));
     } catch {
       // Already signed out here, which is what matters on a flaky network.
     }

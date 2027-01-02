@@ -324,12 +324,13 @@ describe('signing out', () => {
     expect(manager.getSnapshot().status).toBe('signedOut');
   });
 
-  it('skips the backend call when the access token has already expired', async () => {
+  it('still revokes the session when the access token has expired', async () => {
     const { manager, backend } = setup();
     await manager.signIn('s@x.ng', 'right');
     backend.now += 2_000_000;
     await manager.signOut();
-    expect(backend.logoutCalls).toBe(0);
+    expect(backend.refreshCalls).toBe(1);
+    expect(backend.logoutCalls).toBe(1);
     expect(manager.getSnapshot().status).toBe('signedOut');
   });
 });
