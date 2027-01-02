@@ -10,5 +10,7 @@ export { GlassInput } from './GlassInput';
 export { GlassModal } from './GlassModal';
 export { GlassNotice, type NoticeTone } from './GlassNotice';
 export { GlassScreen, useChromeInsets } from './GlassScreen';
+export { GlassScroll } from './GlassScroll';
 export { GlassSurface, type SurfaceKind } from './GlassSurface';
 export { GlassTabBar, type TabItem } from './GlassTabBar';
+export { Rise } from './Rise';
