@@ -14,6 +14,8 @@ type Props = {
   accessibilityHint?: string;
   padding?: number;
   style?: StyleProp<ViewStyle>;
+  /** Style for the card's outermost view: how it sits among its neighbours. */
+  containerStyle?: StyleProp<ViewStyle>;
   testID?: string;
 };
 
@@ -21,14 +23,14 @@ type Props = {
  * Content card. Never blurs, so it is safe inside scrolling lists: its glass
  * look comes from the translucent fill over the ambient background.
  */
-export function GlassCard({ children, onPress, accessibilityLabel, accessibilityHint, padding = space.xl, style, testID }: Props) {
+export function GlassCard({ children, onPress, accessibilityLabel, accessibilityHint, padding = space.xl, style, containerStyle, testID }: Props) {
   const { reduceMotion } = useGlassTheme();
   const body = (
     <GlassSurface kind="card" radius={radius.xl} style={style}>
       <View style={{ padding }}>{children}</View>
     </GlassSurface>
   );
-  if (!onPress) return <View testID={testID}>{body}</View>;
+  if (!onPress) return <View testID={testID} style={containerStyle}>{body}</View>;
   return (
     <Pressable
       testID={testID}
@@ -36,11 +38,11 @@ export function GlassCard({ children, onPress, accessibilityLabel, accessibility
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       onPress={onPress}
-      style={({ pressed }) =>
-        pressed
-          ? [styles.pressed, !reduceMotion && { transform: [{ scale: motion.pressedScale }] }]
-          : undefined
-      }
+      style={({ pressed }) => [
+        containerStyle,
+        pressed && styles.pressed,
+        pressed && !reduceMotion && { transform: [{ scale: motion.pressedScale }] },
+      ]}
     >
       {body}
     </Pressable>
