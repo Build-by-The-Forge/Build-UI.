@@ -197,6 +197,7 @@ export default function HomeScreen() {
                           {event.title}
                         </AppText>
                         <AppText variant="caption" tone="secondary">
+                          {`${event.type.charAt(0).toUpperCase()}${event.type.slice(1)} · `}
                           {event.allDay ? 'All day' : `${event.startTime}–${event.endTime}`}
                           {event.courseCode ? ` · ${event.courseCode}` : ''}
                         </AppText>
@@ -213,6 +214,13 @@ export default function HomeScreen() {
                 )}
               </GlassCard>
             )}
+            {nextEvents.length > 0 ? (
+              <Pressable style={styles.link} onPress={() => router.push('/dashboard/calendar')} accessibilityRole="button">
+                <AppText variant="label" tone="accent">
+                  View calendar
+                </AppText>
+              </Pressable>
+            ) : null}
           </View>
         </Rise>
 
